@@ -22,6 +22,12 @@ Funciona sem internet depois de aberto uma vez com internet.
 - Valores: produto + módulos×950 + estrutura×módulos + kit montagem (caneta ou superfície) + instalação (125×módulos) + km×2,50; à vista = total × 0,95
 - Limitação: a tabela só tem vazão com altura zero (sem curva da bomba); a indicação de kit é um filtro inicial
 
+## O que o PDF do cliente mostra (pedido do Izaac em 28/12/2026)
+- Não aparece: distância, MCA, vazão, dimensionamento (L, Q, D, Dn, AMT), preço unitário, subtotal e o % do desconto
+- Itens adicionais saem só com nome e quantidade; o deslocamento sai como 1, porque a quantidade em km mostraria a distância
+- Valores: total em até 4x no cartão e pagamento à vista. A tela do vendedor continua com todos os preços e o cálculo
+- E-mail do cabeçalho (dentro da header.jpg): loja@m3techeletrica.com
+
 ## Testado
 Exemplo: L 200 m, Q 3 m³/h, D 29 mm, Dn 50 m, 100 km,
 kit "CANETA AT -1.500W- 2 CV- 4 PLACAS" → AMT 68,8 mca, total R$ 9.450,00 (4x), R$ 8.977,50 à vista. Igual à planilha.

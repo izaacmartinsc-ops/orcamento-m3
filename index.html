@@ -369,7 +369,7 @@ function valores(r){
     {n:'Kit inst. bomba superfície',q:(st.kitm&&p.tipo==='SUPERFÍCIE')?1:0,u:num(c.kitSup)},
     {n:'Kit inst. bomba caneta',q:(st.kitm&&p.tipo==='CANETA')?1:0,u:num(c.kitCaneta)},
     {n:'Instalação da bomba',q:st.inst?1:0,u:num(c.instalacao)*mods},
-    {n:'Deslocamento (km ida e volta)',q:st.desl?num($('km').value)*2:0,u:num(c.km)}
+    {n:'Deslocamento (km ida e volta)',q:st.desl?num($('km').value)*2:0,u:num(c.km),desl:true}
   ];
   st.extras.forEach(x=>itens.push({n:x.nome,q:1,u:num(x.valor),extra:true}));
   itens.forEach(i=>{if(!i.produto)i.s=i.q*i.u});
@@ -506,28 +506,29 @@ async function gerarPDF(){
   lab('INSTALAÇÃO',M,y);val(st.inst?'SIM':'NÃO',M+40,y);y+=5;
   lab('ESTRUTURAL',M,y);val(st.estr?'SIM':'NÃO',M+40,y);y+=5;
   lab('KIT DE MONTAGEM',M,y);val(st.kitm?'SIM':'NÃO',M+40,y);val(v.p.tipo,M+60,y);y+=5;
-  lab('PLACAS',M,y);val(st.mods?'SIM':'NÃO (cliente já possui)',M+40,y);y+=5;
-  lab('DISTÂNCIA',M,y);val(st.desl?fmt(d.km)+' km (ida e volta: '+fmt(d.km*2)+' km)':'SEM DESLOCAMENTO',M+40,y);y+=6;
+  lab('PLACAS',M,y);val(st.mods?'SIM':'NÃO (cliente já possui)',M+40,y);y+=6;
   faixa('Especificações do produto selecionado');
-  const y0=y; const esp=[['Modelo:',v.p.modelo],['Potência (W):',fmt(v.p.potencia)],['CV:',v.p.cv],['MCA (máximo):',fmt(v.p.mcaMax)],
-    ['Vazão/hora (MCA=0):',fmt(v.p.vazaoH)+' L'],['Vazão/dia (MCA=0):',fmt(v.p.vazaoDia)+' L'],['Módulos necessários:',v.mods+' x 550W'],
-    ['Preço unitário:',brl(v.itens[0].u)],['Subtotal produto:',brl(v.itens[0].s)]];
-  const ent=entrega(v.p,r); if(ent!=null)esp.splice(6,0,['Vazão estimada no local:','aprox. '+fmt(ent*v.qtd)+' L/dia ('+fmt(r.minMca,1)+' mca)']);
+  // O PDF é do cliente: não leva distância, MCA, vazão, preço por item, subtotal nem o % do desconto (pedido do Izaac em 28/12/2026)
+  const y0=y; const esp=[['Marca:',v.p.marca],['Modelo:',v.p.modelo],['Tipo de bomba:',v.p.tipo],['Potência (W):',fmt(v.p.potencia)],['CV:',v.p.cv],
+    ['Módulos necessários:',v.mods+' x 550W'],['Potência das placas:',fmt(v.mods*550)+' W']].filter(([,b])=>String(b??'').trim());
   esp.forEach(([a,b])=>{lab(a,M,y);val(b,M+40,y);y+=5});
   if(foto){const fw=82,fh=fw*474/700;doc.addImage(foto,'JPEG',W-M-fw,y0-3,fw,fh);y=Math.max(y,y0-3+fh+3)}
   y+=2;
-  doc.setFillColor(242,183,5);doc.rect(M,y-4,W-2*M,6,'F');lab('ITENS ADICIONAIS',M+2,y);y+=6;
-  doc.setFillColor(29,28,25);doc.rect(M,y-4,W-2*M,6,'F');doc.setTextColor(255);lab('Item',M+2,y);lab('Qtd',105,y);doc.text('Preço unit.',160,y,{align:'right'});doc.text('Subtotal',W-M-2,y,{align:'right'});doc.setTextColor(0);y+=5.5;
-  let sub=0;
-  v.itens.slice(1).filter(i=>i.q>0).forEach(i=>{val(i.n,M+2,y);val(fmt(i.q),105,y);doc.text(brl(i.u),160,y,{align:'right'});doc.text(brl(i.s),W-M-2,y,{align:'right'});sub+=i.s;y+=5});
-  y+=1;lab('Subtotal itens:',135,y);doc.text(brl(sub),W-M-2,y,{align:'right'});y+=7;
+  const adic=v.itens.slice(1).filter(i=>i.q>0);
+  if(adic.length){
+    doc.setFillColor(242,183,5);doc.rect(M,y-4,W-2*M,6,'F');lab('ITENS ADICIONAIS',M+2,y);y+=6;
+    doc.setFillColor(29,28,25);doc.rect(M,y-4,W-2*M,6,'F');doc.setTextColor(255);lab('Item',M+2,y);doc.text('Qtd',W-M-2,y,{align:'right'});doc.setTextColor(0);y+=5.5;
+    // deslocamento sai como 1 item: a quantidade em km mostraria a distância
+    adic.forEach(i=>{val(i.desl?'Deslocamento':i.n,M+2,y);doc.text(i.desl?'1':fmt(i.q),W-M-2,y,{align:'right'});y+=5});
+    y+=3;
+  }else y+=3;
   doc.setFillColor(242,183,5);doc.rect(M,y-5,W-2*M,8,'F');doc.setFontSize(11);lab('VALOR TOTAL EM ATÉ 4x NO CARTÃO SEM JUROS',M+3,y);doc.text(brl(v.total),W-M-3,y,{align:'right'});y+=10;
-  doc.setFillColor(29,28,25);doc.rect(M,y-5.5,W-2*M,9,'F');doc.setTextColor(255);doc.setFontSize(13);lab('PAGAMENTO À VISTA COM DESCONTO'+(v.desc?' ('+fmt(v.desc,1).replace(',0','')+'%)':'')+':',M+3,y+0.5);doc.setTextColor(242,183,5);doc.text(brl(v.vista),W-M-3,y+0.5,{align:'right'});doc.setTextColor(0);y+=10;
+  doc.setFillColor(29,28,25);doc.rect(M,y-5.5,W-2*M,9,'F');doc.setTextColor(255);doc.setFontSize(13);lab('PAGAMENTO À VISTA:',M+3,y+0.5);doc.setTextColor(242,183,5);doc.text(brl(v.vista),W-M-3,y+0.5,{align:'right'});doc.setTextColor(0);y+=10;
   doc.setFontSize(9);lab('GARANTIA',M,y);y+=4.5;doc.setFontSize(8.5);
   GARANTIA.forEach(t=>{const ls=doc.splitTextToSize(t,W-2*M);doc.setFont('helvetica','normal');doc.text(ls,M,y);y+=ls.length*4});
   y+=5;doc.setFontSize(9);val('Assinado em: ___/___/______',M,y);val('Assinatura do cliente: _______________________________',95,y);y+=9;
   doc.setFontSize(8.5);val('* Necessário estrutura de madeira por conta do Cliente para a instalação das Placas.',M,y);y+=4;
-  doc.setFont('helvetica','italic');doc.text((st.semDim?'':'Dimensionamento: L '+fmt(r.L)+' m, Q '+fmt(r.Q,2)+' m³/h, D '+fmt(r.D,1)+' mm, Dn '+fmt(r.dn,1)+' m, AMT '+fmt(r.amt,1)+' mca'+(r.ajustado?', MCA ajustado '+fmt(r.minMca,1)+' mca':'')+'. ')+'Vendedor: '+d.vendedor+'.',M,y);y+=7;
+  doc.setFont('helvetica','italic');doc.text('Vendedor: '+d.vendedor+'.',M,y);y+=7;
   doc.setFontSize(10);lab('M3TECH – Soluções Inteligentes em Energia Solar, Bombas Solares e Materiais Elétricos.',M,y);
   const nomeArq=d.cliente.replace(/[\s]+/g,'_').replace(/[\\/:*?"<>|]/g,'-')+'_Proposta_'+numero+'.pdf';
   try{doc.save(nomeArq);$('msg').textContent='PDF gerado: '+nomeArq}
