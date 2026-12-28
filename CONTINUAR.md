@@ -26,7 +26,7 @@ Funciona sem internet depois de aberto uma vez com internet.
 - Não aparece: distância, MCA, vazão, dimensionamento (L, Q, D, Dn, AMT), preço unitário, subtotal e o % do desconto
 - Itens adicionais saem só com nome e quantidade; o deslocamento sai como 1, porque a quantidade em km mostraria a distância
 - Valores: total em até 4x no cartão e pagamento à vista. A tela do vendedor continua com todos os preços e o cálculo
-- E-mail do cabeçalho (dentro da header.jpg): loja@m3techeletrica.com
+- Cabeçalho (header.jpg, 2400x532): logo nova (M3 dourado com TECH embaixo), foto da loja, endereço, WhatsApp e loja@m3techeletrica.com
 
 ## Testado
 Exemplo: L 200 m, Q 3 m³/h, D 29 mm, Dn 50 m, 100 km,
