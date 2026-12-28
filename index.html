@@ -86,6 +86,7 @@ td.r,th.r{text-align:right}
 .login form{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px 18px;width:100%;max-width:360px;display:grid;gap:12px}
 .login h1{margin:0;font:700 22px var(--display)}
 .userbox{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.versao{font-size:11px;opacity:.75;white-space:nowrap}
 .lnk{border:0;background:none;color:var(--fg);text-decoration:underline;cursor:pointer;font:inherit;padding:4px}
 .extras{list-style:none;margin:0 0 10px;padding:0}.extras li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
@@ -114,6 +115,7 @@ td.r,th.r{text-align:right}
     <label class="f">Senha<input id="login-senha" type="password" autocomplete="current-password"></label>
     <button class="btn y" id="btn-login" type="submit">Entrar</button>
     <div class="msg" id="msg-login" role="status"></div>
+    <span class="versao note"></span>
   </form>
 </div>
 
@@ -125,7 +127,7 @@ td.r,th.r{text-align:right}
       <button id="tab-hist" role="tab" aria-selected="false" data-view="hist">Propostas salvas</button>
       <button id="tab-precos" role="tab" aria-selected="false" data-view="precos" hidden>Administração</button>
     </nav>
-    <div class="userbox"><span id="user-nome"></span><button class="lnk" id="btn-sair" type="button">Sair</button></div>
+    <div class="userbox"><span class="versao" title="Versão do app"></span><span id="user-nome"></span><button class="lnk" id="btn-sair" type="button">Sair</button></div>
   </header>
   <div id="status" class="banner">Carregando produtos e preços…</div>
 
@@ -262,12 +264,35 @@ td.r,th.r{text-align:right}
 <div class="bar"><small id="bar-kit">Nenhum kit escolhido</small><div><small>4x </small><b id="bar-total">R$ 0,00</b></div></div>
 
 <script src="jspdf.umd.min.js"></script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}))}</script>
 </body>
 </html>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
+// ---------- versão do app: tem de ser igual à VERSAO_APP do sw.js (o sw.js não instala se for diferente)
+const APP_VERSAO=12;
+document.querySelectorAll('.versao').forEach(e=>e.textContent='Versão '+APP_VERSAO);
+let mexeu=false;
+['input','pointerdown'].forEach(t=>document.addEventListener(t,()=>{mexeu=true},true));
+// versão publicada no site; 0 quando está sem internet ou a rede demora
+async function versaoNoSite(){
+  try{
+    const r=await Promise.race([fetch('sw.js?t='+Date.now(),{cache:'no-store'}),new Promise(ok=>setTimeout(ok,3000))]);
+    const m=r&&r.ok&&/VERSAO_APP *= *(\d+)/.exec(await r.text());return m?Number(m[1]):0;
+  }catch(e){return 0}
+}
+// true = existe versão mais nova e ainda não tentou abrir ela há pouco (evita ficar recarregando sem parar)
+async function precisaAtualizar(){
+  const v=await versaoNoSite(); if(v<=APP_VERSAO)return false;
+  try{const t=JSON.parse(sessionStorage.getItem('m3-atualizou')||'null');if(t&&t.v===v&&Date.now()-t.em<600000)return false;
+    sessionStorage.setItem('m3-atualizou',JSON.stringify({v,em:Date.now()}))}catch(e){return false}
+  return true;
+}
+// tela aberta há horas: se ninguém mexeu nela, recarrega sozinha; se mexeu, troca na hora de gerar o PDF, com a proposta salva
+async function confereVersao(){if(!mexeu&&await precisaAtualizar()&&!mexeu)location.reload()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')confereVersao()});
+setInterval(confereVersao,900000);
 const brl=v=>'R$ '+(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
 const fmt=(v,d=0)=>(Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -448,7 +473,7 @@ $('btn-novo').onclick=()=>{
   ['cli-nome','cli-cpf','cli-end','comp','q','diam','desnivel','km','mca-aj','n-placas','extra-nome','extra-valor'].forEach(id=>$(id).value='');
   $('cli-cid').value='MG';$('qtd').value=1;st.kit=null;st.editId=null;
   Object.assign(st,{inst:true,estr:true,kitm:true,mods:true,desl:true,semDim:false,extras:[],desconto:null});setTog();
-  $('vendedor').value=sessao?sessao.usuario.nome:'';$('msg').textContent='Formulário limpo.';render();
+  $('vendedor').value=sessao?sessao.usuario.nome:'';$('msg').textContent='Formulário limpo.';render();mexeu=false;
 };
 
 function dadosProposta(){
@@ -480,7 +505,7 @@ $('btn-salvar').onclick=()=>salvar(false);
 const imgs={};
 async function carregaImg(nome){
   if(imgs[nome])return imgs[nome];
-  try{const b=await (await fetch(nome)).blob();imgs[nome]=await new Promise((ok,err)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=err;fr.readAsDataURL(b)})}catch(e){imgs[nome]=null}
+  try{const b=await (await fetch(nome+'?v='+APP_VERSAO)).blob();imgs[nome]=await new Promise((ok,err)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=err;fr.readAsDataURL(b)})}catch(e){imgs[nome]=null}
   return imgs[nome];
 }
 async function gerarPDF(){
@@ -488,6 +513,9 @@ async function gerarPDF(){
   if(!d.cliente){$('msg').textContent='Preencha o nome do cliente: ele vai no PDF e no nome do arquivo.';$('cli-nome').focus();return}
   if(!window.jspdf){$('msg').textContent='O gerador de PDF não carregou. Verifique a internet e recarregue a página.';return}
   const numero=(await salvar(true))||st.numero||numeroProposta();
+  // nunca gera PDF com modelo antigo: com versão nova no site, abre ela com esta proposta (já salva acima)
+  if(st.editId&&LS.get('m3-propostas',[]).some(p=>p.id===st.editId)&&await precisaAtualizar()){
+    $('msg').textContent='Atualizando o app…';location.replace(location.pathname+'?abrir='+encodeURIComponent(st.editId));return}
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
   const W=210,M=12; let y=M;
   const head=await carregaImg('header.jpg'), foto=await carregaImg('foto.jpg');
@@ -760,10 +788,18 @@ async function carregaPrecos(){
 $('tab-precos').addEventListener('click',mostraAdmin);
 const abrePrecos=()=>{if(location.hash==='#precos'&&eAdmin())$('tab-precos').click()};
 addEventListener('hashchange',abrePrecos);
-mostraSessao();render();carregaCurvas();carregaPrecos().then(abrePrecos);mostraNuvem();sincroniza();
+// voltou de uma atualização: reabre a proposta que estava na tela ('ultima' vem do sw.js, quando a tela era de versão antiga)
+function reabre(){
+  const id=new URLSearchParams(location.search).get('abrir'); if(!id)return;
+  history.replaceState(null,'',location.pathname+location.hash);
+  const quando_=p=>Date.parse(p.atualizadoEm||p.criadoEm)||0;
+  const p=id==='ultima'?propostas.slice().sort((a,b)=>quando_(b)-quando_(a)).find(x=>Date.now()-quando_(x)<300000):propostas.find(x=>x.id===id);
+  if(p){abrir(p);mexeu=true;$('msg').textContent='O app foi atualizado e a proposta de '+p.cliente+' continua aqui. Toque de novo em Baixar PDF da proposta.';$('btn-pdf').scrollIntoView({block:'center'})}
+}
+mostraSessao();render();carregaCurvas();carregaPrecos().then(()=>{abrePrecos();reabre()});mostraNuvem();sincroniza();
 addEventListener('online',carregaPrecos);
 })();
 </script>
-<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}))}</script>
 </body>
 </html>

@@ -10,7 +10,10 @@ Funciona sem internet depois de aberto uma vez com internet.
 - index.html — o app inteiro (HTML, CSS e JS num arquivo só)
 - precos.json — kits (copiados da aba PRODUTOS da planilha) e valores fixos (módulo 950, estrutura 150/módulo, kit sup. 200, kit caneta 500, instalação 125/módulo, km 2,50, desconto à vista 5%, 5 h de sol, folga 20% na altura, perdas localizadas 5 mca)
 - jspdf.umd.min.js — gerador de PDF (jsPDF 2.5.1), local para funcionar offline
-- sw.js — service worker (cache offline). Ao mudar qualquer arquivo exceto precos.json, aumentar a VERSAO
+- sw.js — service worker (cache offline). Ao mudar qualquer arquivo exceto precos.json, aumentar a VERSAO_APP do sw.js
+  e a APP_VERSAO do index.html (o mesmo número nas duas; se forem diferentes, a versão nova não instala)
+- Atualização: com internet, abrir o app traz sempre a versão do site. Tela aberta há horas confere a versão antes de gerar o PDF
+  e, se houver uma nova, salva a proposta, recarrega e reabre ela. O número da versão aparece no topo e na tela de login
 - manifest.webmanifest, icon-192.png, icon-512.png — instalação na tela inicial
 - header.jpg, foto.jpg — imagens da proposta (mesmas da planilha)
 
